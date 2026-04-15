@@ -1,0 +1,291 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────────────
+// TENANT & BRANCHES
+// ─────────────────────────────────────────────────────────────
+
+model Tenant {
+  id             String   @id @default(uuid())
+  name           String
+  slug           String   @unique
+  logoUrl        String?
+  primaryColor   String   @default("#2563EB")
+  secondaryColor String   @default("#10B981")
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  branches       Branch[]
+  users          User[]
+  priorityLevels PriorityLevel[]
+  priorityRules  PriorityRule[]
+}
+
+model Branch {
+  id       String  @id @default(uuid())
+  tenantId String
+  tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name     String
+  address  String?
+  phone    String?
+  isActive Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  kioskConfig             KioskConfig?
+  sectors                 Sector[]
+  services                Service[]
+  branchSpecialConditions BranchSpecialCondition[]
+}
+
+model KioskConfig {
+  id              String   @id @default(uuid())
+  branchId        String   @unique
+  branch          Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  // Multi-language texts: { "es": { "welcomeTitle": "..." }, "en": { ... } }
+  texts           Json     @default("{}")
+
+  languages          String[] @default(["es"])
+  defaultLanguage    String   @default("es")
+
+  accessibilityMode Boolean @default(false)
+  largeFontEnabled  Boolean @default(false)
+
+  allowAnonymous        Boolean @default(true)
+  showSpecialConditions Boolean @default(true)
+  autoResetSeconds      Int     @default(60)
+
+  updatedAt DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────────────────────
+// SECTORS & RESOURCES
+// ─────────────────────────────────────────────────────────────
+
+model Sector {
+  id       String  @id @default(uuid())
+  branchId String
+  branch   Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  name     String
+  isActive Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  resources Resource[]
+  queues    Queue[]
+}
+
+model Resource {
+  id       String  @id @default(uuid())
+  sectorId String
+  sector   Sector  @relation(fields: [sectorId], references: [id], onDelete: Cascade)
+  name     String
+  isActive Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  ticketCalls TicketCall[]
+}
+
+// ─────────────────────────────────────────────────────────────
+// SERVICES & QUEUES
+// ─────────────────────────────────────────────────────────────
+
+model Service {
+  id                  String  @id @default(uuid())
+  branchId            String
+  branch              Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  name                String
+  icon                String  @default("📋")
+  description         String?
+  avgAttentionMinutes Int     @default(10)
+  isActive            Boolean @default(true)
+  sortOrder           Int     @default(0)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  queue Queue?
+}
+
+model Queue {
+  id        String  @id @default(uuid())
+  serviceId String  @unique
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  sectorId  String
+  sector    Sector  @relation(fields: [sectorId], references: [id])
+  prefix    String  @default("A")
+  isActive  Boolean @default(true)
+  createdAt DateTime @default(now())
+
+  tickets       Ticket[]
+  dailyCounters QueueDailyCounter[]
+}
+
+model QueueDailyCounter {
+  id      String @id @default(uuid())
+  queueId String
+  queue   Queue  @relation(fields: [queueId], references: [id], onDelete: Cascade)
+  date    String // YYYY-MM-DD
+  counter Int    @default(0)
+
+  @@unique([queueId, date])
+}
+
+// ─────────────────────────────────────────────────────────────
+// SPECIAL CONDITIONS
+// ─────────────────────────────────────────────────────────────
+
+model SpecialCondition {
+  id          String  @id @default(uuid())
+  name        String
+  icon        String  @default("♿")
+  description String?
+  isGlobal    Boolean @default(true)
+  createdAt   DateTime @default(now())
+
+  branchSpecialConditions BranchSpecialCondition[]
+  ticketSpecialConditions TicketSpecialCondition[]
+}
+
+model BranchSpecialCondition {
+  id                 String           @id @default(uuid())
+  branchId           String
+  branch             Branch           @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  specialConditionId String
+  specialCondition   SpecialCondition @relation(fields: [specialConditionId], references: [id])
+  isEnabled          Boolean          @default(true)
+
+  @@unique([branchId, specialConditionId])
+}
+
+// ─────────────────────────────────────────────────────────────
+// PRIORITY SYSTEM
+// ─────────────────────────────────────────────────────────────
+
+model PriorityLevel {
+  id        String  @id @default(uuid())
+  tenantId  String
+  tenant    Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name      String
+  weight    Int     // Higher = more priority. Default = 1.
+  color     String  @default("#6B7280")
+  isDefault Boolean @default(false)
+  createdAt DateTime @default(now())
+
+  tickets       Ticket[]
+  priorityRules PriorityRule[]
+}
+
+model PriorityRule {
+  id              String        @id @default(uuid())
+  tenantId        String
+  tenant          Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  // attribute: "special_condition" | "special_condition_type" | "client_age"
+  attribute       String
+  // operator: "is_any" | "equals" | "greater_than" | "less_than"
+  operator        String
+  // value: compared value (e.g. "any", "70", conditionId)
+  value           String
+  priorityLevelId String
+  priorityLevel   PriorityLevel @relation(fields: [priorityLevelId], references: [id])
+  sortOrder       Int           @default(0)
+  isActive        Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+
+  @@index([tenantId, sortOrder])
+}
+
+// ─────────────────────────────────────────────────────────────
+// CLIENTS & TICKETS
+// ─────────────────────────────────────────────────────────────
+
+model Client {
+  id         String   @id @default(uuid())
+  documentId String?
+  name       String?
+  createdAt  DateTime @default(now())
+
+  tickets Ticket[]
+}
+
+model Ticket {
+  id              String       @id @default(uuid())
+  queueId         String
+  queue           Queue        @relation(fields: [queueId], references: [id])
+  clientId        String?
+  client          Client?      @relation(fields: [clientId], references: [id])
+  priorityLevelId String
+  priorityLevel   PriorityLevel @relation(fields: [priorityLevelId], references: [id])
+
+  number      Int
+  code        String       // e.g. "C-14"
+  status      TicketStatus @default(WAITING)
+
+  createdAt  DateTime  @default(now())
+  calledAt   DateTime?
+  attendedAt DateTime?
+  finishedAt DateTime?
+
+  specialConditions TicketSpecialCondition[]
+  calls             TicketCall[]
+
+  @@index([queueId, status, createdAt])
+  @@index([queueId, createdAt])
+}
+
+enum TicketStatus {
+  WAITING
+  CALLED
+  ATTENDING
+  DONE
+  CANCELLED
+  NO_SHOW
+}
+
+model TicketSpecialCondition {
+  id                 String           @id @default(uuid())
+  ticketId           String
+  ticket             Ticket           @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  specialConditionId String
+  specialCondition   SpecialCondition @relation(fields: [specialConditionId], references: [id])
+
+  @@unique([ticketId, specialConditionId])
+}
+
+model TicketCall {
+  id         String   @id @default(uuid())
+  ticketId   String
+  ticket     Ticket   @relation(fields: [ticketId], references: [id])
+  resourceId String
+  resource   Resource @relation(fields: [resourceId], references: [id])
+  calledAt   DateTime @default(now())
+}
+
+// ─────────────────────────────────────────────────────────────
+// USERS
+// ─────────────────────────────────────────────────────────────
+
+model User {
+  id        String   @id @default(uuid())
+  tenantId  String?
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  email     String   @unique
+  password  String
+  name      String
+  role      UserRole @default(OPERATOR)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum UserRole {
+  SUPERADMIN
+  ADMIN
+  OPERATOR
+}

@@ -1,0 +1,63 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, #root {
+    @apply h-full overflow-hidden;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+  body {
+    @apply bg-gray-50;
+    touch-action: manipulation;
+  }
+}
+
+@layer components {
+  /* Primary action button — minimum 80x80px touch target */
+  .kiosk-btn-primary {
+    @apply flex items-center justify-center gap-4 w-full
+      min-h-[80px] px-8 py-5 rounded-2xl
+      text-white font-bold text-kiosk-lg
+      transition-all duration-150 active:scale-95 active:brightness-90
+      shadow-lg select-none cursor-pointer;
+  }
+
+  /* Secondary option card — large, icon + text */
+  .kiosk-option-card {
+    @apply flex flex-col items-center justify-center gap-3
+      min-h-[140px] min-w-[140px] p-6 rounded-2xl
+      bg-white border-2 border-gray-200
+      font-semibold text-kiosk-base text-gray-800
+      transition-all duration-150 active:scale-95 active:border-blue-500 active:bg-blue-50
+      shadow-sm select-none cursor-pointer text-center;
+  }
+  .kiosk-option-card.selected {
+    @apply border-blue-500 bg-blue-50 text-blue-700;
+  }
+
+  /* Back button — always visible but visually secondary */
+  .kiosk-btn-back {
+    @apply flex items-center gap-2 px-6 py-3 rounded-xl
+      text-gray-500 font-medium text-kiosk-sm
+      border border-gray-300 bg-white
+      transition-all duration-150 active:scale-95
+      select-none cursor-pointer;
+  }
+}
+
+/* Accessibility: large font mode */
+.large-font .kiosk-btn-primary { font-size: 36px !important; }
+.large-font .kiosk-option-card { font-size: 28px !important; min-height: 180px !important; }
+.large-font h1 { font-size: 52px !important; }
+.large-font p { font-size: 26px !important; }
+
+/* High contrast mode */
+.high-contrast {
+  --bg: #000;
+  --text: #fff;
+  --border: #fff;
+  background-color: var(--bg) !important;
+  color: var(--text) !important;
+}

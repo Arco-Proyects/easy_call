@@ -1,0 +1,21 @@
+{
+  "name": "qflow",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:backend": "npm run dev --workspace=apps/backend",
+    "dev:backoffice": "npm run dev --workspace=apps/backoffice",
+    "dev:kiosk": "npm run dev --workspace=apps/kiosk",
+    "dev:display": "npm run dev --workspace=apps/display",
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:backoffice\" \"npm run dev:kiosk\" \"npm run dev:display\"",
+    "db:migrate": "npm run db:migrate --workspace=apps/backend",
+    "db:seed": "npm run db:seed --workspace=apps/backend",
+    "db:studio": "npm run db:studio --workspace=apps/backend"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
